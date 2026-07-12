@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driving School Simulator - Fixed Edition</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #2c3e50; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #game-container { position: relative; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
+        canvas { display: block; box-shadow: 0 0 20px rgba(0,0,0,0.5); background-color: #27ae60; }
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: rgba(44, 62, 80, 0.95); color: white; z-index: 10; }
+        .hidden { display: none !important; }
+        h1 { font-size: 3.5rem; margin-bottom: 20px; text-shadow: 3px 3px 0px #2980b9; color: #f1c40f; text-align: center; margin-top: 0; }
+        .input-group { margin-bottom: 25px; text-align: center; }
+        .input-group label { display: block; font-size: 1.2rem; margin-bottom: 10px; color: #ecf0f1; }
+        .input-group input { padding: 12px 20px; font-size: 1.2rem; border-radius: 25px; border: 2px solid #3498db; width: 280px; text-align: center; outline: none; font-weight: bold; }
+        .menu-btn { background: #3498db; color: white; border: none; padding: 15px 40px; margin: 8px; font-size: 1.2rem; border-radius: 30px; cursor: pointer; width: 280px; transition: all 0.2s; box-shadow: 0 5px 0 #2980b9; font-weight: bold; }
+        .menu-btn:hover { background: #2980b9; transform: translateY(-2px); box-shadow: 0 7px 0 #1f6391; }
+        .menu-btn.secondary { background: #e67e22; box-shadow: 0 5px 0 #d35400; }
+        .menu-btn.danger { background: #e74c3c; box-shadow: 0 5px 0 #c0392b; }
+        
+        #hud { position: absolute; top: 20px; left: 20px; right: 20px; display: flex; justify-content: space-between; pointer-events: none; z-index: 5; font-weight: bold; color: white; text-shadow: 1px 1px 3px rgba(0,0,0,0.8); }
+        .hud-panel { background: rgba(0, 0, 0, 0.7); padding: 10px 20px; border-radius: 10px; border-left: 5px solid #3498db; font-size: 1.1rem; }
+        .hud-panel span { color: #f1c40f; }
+        
+        .dialog { background: #34495e; padding: 30px; border-radius: 15px; max-width: 550px; text-align: center; border: 3px solid #f1c40f; }
+        .license-card { background: linear-gradient(135deg, #eef2f3, #8e9eab); color: #2c3e50; padding: 20px; border-radius: 15px; border: 4px double #27ae60; text-align: left; margin: 20px auto; max-width: 400px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .license-header { font-weight: bold; text-align: center; border-bottom: 2px solid #27ae60; padding-bottom: 5px; margin-bottom: 15px; color: #27ae60; font-size: 1.2rem; }
+        .license-row { margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud" class="hidden">
+        <div class="hud-panel">ผู้ขับ: <span id="hud-name">-</span> | คะแนน: <span id="hud-score">100</span></div>
+        <div class="hud-panel" style="border-left-color: #e74c3c;">ความเร็ว: <span id="hud-speed">0</span> km/h | เกียร์: <span id="hud-gear">P</span></div>
+        <div class="hud-panel" style="border-left-color: #2ecc71;">ด่าน: <span id="hud-stage">-</span></div>
+    </div>
+
+    <div id="main-menu" class="screen">
+        <h1>DRIVING SCHOOL<br><span style="font-size:2rem; color:#fff;">SIMULATOR</span></h1>
+        <div class="input-group">
+            <label for="player-name">กรุณากรอกชื่อของคุณก่อนเริ่มสอบ:</label>
+            <input type="text" id="player-name" placeholder="ชื่อของคุณ" value="นักขับนิรนาม">
+        </div>
+        <button class="menu-btn" onclick="tryStartGame('practice')">Driving Practice (ฝึกซ้อม)</button>
+        <button class="menu-btn secondary" onclick="tryStartGame('test')">Driving Test (สอบใบขับขี่)</button>
+        <button class="menu-btn" onclick="showScreen('how-to-play')">วิธีเล่นเกม</button>
+        <button class="menu-btn" id="audio-toggle" onclick="toggleAudio()">เปิด/ปิดเสียง: ON</button>
+    </div>
+
+    <div id="how-to-play" class="screen hidden">
+        <div class="dialog">
+            <h2>วิธีควบคุมรถ</h2>
+            <p style="text-align:left; line-height: 1.6;">
+                • <b>W / ↑</b> : เดินหน้า | <b>S / ↓</b> : เบรก / ถอยหลัง<br>
+                • <b>A, D / ←, →</b> : เลี้ยวซ้าย / ขวา<br>
+                • <b>Q / E</b> : เปิด-ปิด ไฟเลี้ยว ซ้าย / ขวา<br>
+                • <b>Spacebar</b> : เบรกมือ | <b>R</b> : รีเซ็ตรถกลับจุดเริ่มด่าน
+            </p>
+            <h3>กฎการสอบใบขับขี่ 5 ด่าน</h3>
+            <p style="text-align:left; line-height: 1.6; color: #ecf0f1;">
+                ชนสิ่งกีดขวางหักครั้งละ 10 คะแนน ต้องได้ไม่ต่ำกว่า <b>80 คะแนน</b> เพื่อผ่านเข้าสู่ด่านถัดไป ขับผ่านครบ 5 ด่านจะได้รับใบขับขี่ดิจิทัล!
+            </p>
+            <button class="menu-btn danger" onclick="showScreen('main-menu')">ย้อนกลับ</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="screen hidden">
+        <div class="dialog">
+            <h2 id="result-title">ผลการทดสอบ</h2>
+            <p id="result-desc"></p>
+            <div id="license-area"></div>
+            <button class="menu-btn" id="retry-btn" onclick="restartStage()">ลองใหม่อีกครั้ง</button>
+            <button class="menu-btn danger" onclick="showScreen('main-menu')">กลับหน้าหลัก</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let canvas, ctx;
+let gameRunning = false;
+let gameMode = 'practice';
+let currentStageIndex = 0;
+let score = 100;
+let stages = [];
+let car = null;
+let playerName = "ผู้ขับขี่";
+
+// ล้างสถานะปุ่มกดให้นิ่งสนิท
+const keys = { w: false, a: false, s: false, d: false, Space: false };
+function clearKeys() {
+    keys.w = false; keys.a = false; keys.s = false; keys.d = false; keys.Space = false;
+}
+
+// --- AUDIO SYSTEM ---
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+let soundEnabled = true;
+let engineOsc = null;
+let engineGain = null;
+
+function initAudio() {
+    if (!soundEnabled) return;
+    try {
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (!engineOsc) {
+            engineOsc = audioCtx.createOscillator();
+            engineGain = audioCtx.createGain();
+            engineOsc.type = 'sawtooth';
+            engineOsc.frequency.setValueAtTime(40, audioCtx.currentTime); 
+            engineGain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+            engineOsc.connect(engineGain);
+            engineGain.connect(audioCtx.destination);
+            engineOsc.start();
+        }
+    } catch(e){}
+}
+
+function updateEngineSound(speed) {
+    if (!soundEnabled || !engineOsc || !audioCtx) return;
+    try {
+        let absSpeed = Math.abs(speed);
+        engineOsc.frequency.setValueAtTime(40 + absSpeed * 25, audioCtx.currentTime);
+    } catch(e){}
+}
+
+function playSound(type) {
+    if (!soundEnabled || !audioCtx) return;
+    try {
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        if (type === 'hit') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+        } else if (type === 'pass') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(550, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        }
+    } catch(e){}
+}
+
+function toggleAudio() {
+    soundEnabled = !soundEnabled;
+    document.getElementById('audio-toggle').innerText = `เปิด/ปิดเสียง: ${soundEnabled ? 'ON' : 'OFF'}`;
+    if(!soundEnabled && engineOsc) { try{ engineOsc.stop(); }catch(e){} engineOsc = null; }
+}
+
+// --- VEHICLE CLASS ---
+class Car {
+    constructor(x, y, angle) {
+        this.startX = x; this.startY = y; this.startAngle = angle;
+        this.width = 30; this.length = 60;
+        this.signalLeft = false; this.signalRight = false; this.signalTimer = 0;
+        this.reset();
+        this.maxSpeed = 4.2; this.maxReverseSpeed = -2; this.accel = 0.08; this.friction = 0.04;
+    }
+    reset() { 
+        this.x = this.startX; this.y = this.startY; this.angle = this.startAngle; 
+        this.speed = 0; clearKeys(); 
+    }
+    update() {
+        if (keys.w) this.speed = Math.min(this.maxSpeed, this.speed + this.accel);
+        else if (keys.s) this.speed = Math.max(this.maxReverseSpeed, this.speed - this.accel);
+        else {
+            if (this.speed > 0) this.speed = Math.max(0, this.speed - this.friction);
+            if (this.speed < 0) this.speed = Math.min(0, this.speed + this.friction);
+        }
+        if (keys.Space) this.speed = this.speed > 0 ? Math.max(0, this.speed - 0.2) : Math.min(0, this.speed + 0.2);
+        
+        let turningSpeed = 0.04 * (Math.abs(this.speed) / this.maxSpeed + 0.3);
+        if (this.speed < 0) turningSpeed *= -1;
+        if (keys.a) this.angle -= turningSpeed;
+        if (keys.d) this.angle += turningSpeed;
+        
+        this.x += Math.cos(this.angle) * this.speed;
+        this.y += Math.sin(this.angle) * this.speed;
+        updateEngineSound(this.speed);
+        this.signalTimer++;
+    }
+    draw() {
+        ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
+        // ตัวรถ
+        ctx.fillStyle = '#e74c3c'; ctx.fillRect(-this.length/2, -this.width/2, this.length, this.width);
+        // กระจกหน้า
+        ctx.fillStyle = '#ecf0f1'; ctx.fillRect(-5, -this.width/2+5, 20, this.width-10);
+        // ไฟหน้าหลัก
+        ctx.fillStyle = '#f1c40f'; ctx.fillRect(this.length/2-2, -this.width/2+4, 3, 5); ctx.fillRect(this.length/2-2, this.width/2-9, 3, 5);
+        
+        // ระบบไฟเลี้ยวแสดงผลกระพริบ (Q / E)
+        if (Math.floor(this.signalTimer / 15) % 2 === 0) {
+            ctx.fillStyle = '#f39c12';
+            if (this.signalLeft) { ctx.fillRect(this.length/2-2, -this.width/2+1, 4, 4); ctx.fillRect(-this.length/2, -this.width/2+1, 4, 4); }
+            if (this.signalRight) { ctx.fillRect(this.length/2-2, this.width/2-5, 4, 4); ctx.fillRect(-this.length/2, this.width/2-5, 4, 4); }
+        }
+        ctx.restore();
+    }
+    getBounds() { return { x: this.x - this.length/2, y: this.y - this.width/2, w: this.length, h: this.width }; }
+}
+
+class Cone { constructor(x, y) { this.x = x; this.y = y; this.radius = 12; } draw() { ctx.fillStyle = '#e67e22'; ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(this.x, this.y, this.radius-4, 0, Math.PI*2); ctx.fill(); } }
+class Wall { constructor(x, y, w, h) { this.x = x; this.y = y; this.w = w; this.h = h; } draw() { ctx.fillStyle = '#7f8c8d'; ctx.fillRect(this.x, this.y, this.w, this.h); } }
+class Goal { constructor(x, y, w, h) { this.x = x; this.y = y; this.w = w; this.h = h; } draw() { let size = 10; for (let ix = 0; ix < this.w; ix += size) { for (let iy = 0; iy < this.h; iy += size) { ctx.fillStyle = ((ix + iy) / size) % 2 === 0 ? '#ffffff' : '#000000'; ctx.fillRect(this.x + ix, this.y + iy, size, size); } } } }
+
+// --- 5 STAGES CONFIG ---
+function setupStages() {
+    stages = [
+        { name: "ด่าน 1: ทางตรงและจุดหยุดรถ (ง่าย)", carStart: { x: 100, y: 300, angle: 0 }, cones: [new Cone(400, 200), new Cone(400, 400)], walls: [new Wall(0, 160, 1100, 20), new Wall(0, 420, 1100, 20)], goal: new Goal(950, 180, 40, 240) },
+        { name: "ด่าน 2: ทางโค้งหักศอกแคบ (ปานกลาง)", carStart: { x: 100, y: 150, angle: 0 }, cones: [new Cone(430, 140), new Cone(470, 260)], walls: [new Wall(0, 50, 650, 20), new Wall(0, 250, 420, 20), new Wall(630, 50, 20, 500), new Wall(400, 250, 20, 300)], goal: new Goal(420, 500, 210, 40) },
+        { name: "ด่าน 3: สลาลมซิกแซกสิ่งกีดขวาง (ยาก)", carStart: { x: 100, y: 300, angle: 0 }, cones: [new Cone(300, 300), new Cone(500, 210), new Cone(700, 390)], walls: [new Wall(0, 100, 1200, 20), new Wall(0, 500, 1200, 20)], goal: new Goal(1050, 120, 50, 380) },
+        { name: "ด่าน 4: ถอยจอดเข้าซอง (ยากมาก)", carStart: { x: 150, y: 200, angle: 0 }, cones: [new Cone(500, 120), new Cone(500, 280), new Cone(700, 280)], walls: [new Wall(0, 80, 900, 20), new Wall(0, 400, 900, 20), new Wall(520, 100, 20, 160), new Wall(680, 100, 20, 160)], goal: new Goal(540, 100, 140, 40) },
+        { name: "ด่าน 5: วงเวียนวัดทักษะขั้นสูง (ยากที่สุด)", carStart: { x: 100, y: 325, angle: 0 }, cones: [new Cone(350, 200), new Cone(350, 450), new Cone(550, 150), new Cone(550, 500)], walls: [new Wall(0, 50, 1100, 20), new Wall(0, 600, 1100, 20), new Wall(480, 280, 140, 90)], goal: new Goal(950, 70, 40, 530) }
+    ];
+}
+
+function showScreen(screenId) {
+    document.getElementById('main-menu').classList.add('hidden');
+    document.getElementById('how-to-play').classList.add('hidden');
+    document.getElementById('result-screen').classList.add('hidden');
+    if(screenId !== 'none') document.getElementById(screenId).classList.remove('hidden');
+}
+
+function tryStartGame(mode) {
+    let nameInput = document.getElementById('player-name').value.trim();
+    if(nameInput === "") { alert("โปรดกรอกชื่อของคุณก่อนเข้าสอบครับ!"); return; }
+    playerName = nameInput;
+    
+    gameMode = mode;
+    currentStageIndex = 0;
+    score = 100;
+    
+    setupStages();
+    loadStage(currentStageIndex);
+    
+    showScreen('none');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('hud-name').innerText = playerName;
+    
+    initAudio();
+    gameRunning = true;
+}
+
+function loadStage(index) {
+    if (index >= stages.length) return;
+    let stage = stages[index];
+    clearKeys();
+    car = new Car(stage.carStart.x, stage.carStart.y, stage.carStart.angle);
+}
+
+function restartStage() {
+    score = 100;
+    showScreen('none');
+    if (car) { car.reset(); }
+    initAudio();
+    gameRunning = true;
+}
+
+function checkCollision(carObj, obj, type) {
+    if (!carObj) return false;
+    if (type === 'cone') {
+        let dx = carObj.x - obj.x, dy = carObj.y - obj.y;
+        return Math.sqrt(dx * dx + dy * dy) < (carObj.width / 2 + obj.radius);
+    }
+    if (type === 'wall' || type === 'goal') {
+        let b = carObj.getBounds();
+        return (b.x < obj.x + obj.w && b.x + b.w > obj.x && b.y < obj.y + obj.h && b.y + b.h > obj.y);
+    }
+    return false;
+}
+
+function triggerFault() {
+    score -= 10;
+    if (score < 0) score = 0;
+    playSound('hit');
+    
+    if (gameMode === 'test' && score < 80) {
+        endGame(false, "คะแนนต่ำกว่า 80 คะแนน สอบตกในด่านนี้! ระบบจะรีเซ็ตกลับไปจุดเริ่มต้น");
+    } else {
+        // หากเล่นโหมดซ้อม หรือคะแนนยังไม่ตกเกณฑ์ ให้เด้งกลับจุดเริ่มต้นด่านเดิมทันที
+        if (car) car.reset();
+    }
+}
+
+function endGame(isPassed, text) {
+    gameRunning = false;
+    clearKeys();
+    if(engineOsc) { try{ engineOsc.stop(); }catch(e){} engineOsc = null; }
+    
+    showScreen('result-screen');
+    const title = document.getElementById('result-title');
+    const desc = document.getElementById('result-desc');
+    const licenseArea = document.getElementById('license-area');
+    const retryBtn = document.getElementById('retry-btn');
+    
+    licenseArea.innerHTML = "";
+    
+    if (isPassed) {
+        title.innerText = "🎉 จบการทดสอบขับขี่!";
+        title.style.color = "#2ecc71";
+        desc.innerHTML = text;
+        retryBtn.classList.add('hidden');
+        playSound('pass');
+        
+        if(gameMode === 'test') {
+            licenseArea.innerHTML = `
+                <div class="license-card">
+                    <div class="license-header">ใบอนุญาตขับรถยนต์ส่วนบุคคลดิจิทัล</div>
+                    <div class="license-row"><b>ชื่อผู้ขับขี่:</b> ${playerName}</div>
+                    <div class="license-row"><b>สถานะผลการเรียน:</b> <span style="color:#27ae60;font-weight:bold;">ผ่านเกณฑ์ (Excellent)</span></div>
+                    <div class="license-row"><b>คะแนนด่านสุดท้าย:</b> ${score} คะแนน</div>
+                </div>
+            `;
+        }
+    } else {
+        title.innerText = "❌ ไม่ผ่านเกณฑ์";
+        title.style.color = "#e74c3c";
+        desc.innerText = text;
+        retryBtn.classList.remove('hidden');
+    }
+}
+
+function gameLoop() {
+    if (gameRunning && car) {
+        ctx.fillStyle = '#27ae60';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        let stage = stages[currentStageIndex];
+
+        ctx.save();
+        ctx.translate(canvas.width / 2 - car.x, canvas.height / 2 - car.y);
+
+        ctx.fillStyle = '#34495e'; ctx.fillRect(-500, 0, 2500, 700);
+        ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 4; ctx.setLineDash([20, 15]);
+        ctx.beginPath(); ctx.moveTo(-500, 325); ctx.lineTo(2000, 325); ctx.stroke(); ctx.setLineDash([]);
+
+        stage.walls.forEach(wall => wall.draw());
+        stage.cones.forEach(cone => cone.draw());
+        stage.goal.draw();
+
+        car.update();
+        car.draw();
+        ctx.restore();
+
+        // ตรวจสอบการชนกรวย
+        for (let i = stage.cones.length - 1; i >= 0; i--) {
+            if (checkCollision(car, stage.cones[i], 'cone')) {
+                stage.cones.splice(i, 1);
+                triggerFault();
+                break;
+            }
+        }
+        
+        // ตรวจสอบการชนกำแพง
+        for(let wall of stage.walls) {
+            if (checkCollision(car, wall, 'wall')) {
+                triggerFault();
+                break;
+            }
+        }
+
+        // ตรวจสอบการเข้าเส้นชัย
+        if (checkCollision(car, stage.goal, 'goal')) {
+            if (currentStageIndex + 1 < stages.length) {
+                currentStageIndex++;
+                alert(`ผ่านด่านเรียบร้อย! เตรียมตัวเข้าสู่ด่านถัดไป: ${stages[currentStageIndex].name}`);
+                loadStage(currentStageIndex);
+            } else {
+                endGame(true, `ยินดีด้วยคุณ <b>${playerName}</b> คุณผ่านครบทั้ง 5 สถานีเรียบร้อยแล้ว!`);
+            }
+        }
+
+        document.getElementById('hud-score').innerText = score;
+        document.getElementById('hud-speed').innerText = Math.round(Math.abs(car.speed) * 18);
+        document.getElementById('hud-gear').innerText = car.speed >= 0 ? (car.speed === 0 ? 'P' : 'D') : 'R';
+        document.getElementById('hud-stage').innerText = (currentStageIndex + 1) + " / 5";
+    }
+    requestAnimationFrame(gameLoop);
+}
+
+// ผูกระบบ Event Listeners หลักของตัวเกมให้ทำงานชั้นเดียวอย่างเสถียร
+window.addEventListener("load", () => {
+    canvas = document.getElementById('gameCanvas');
+    ctx = canvas.getContext('2d');
+    
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+
+    // ตรวจสอบการกดปุ่มบนคีย์บอร์ดทั้งหมด
+    window.addEventListener('keydown', (e) => {
+        let key = e.key.toLowerCase();
+        if(e.code === 'Space') keys.Space = true;
+        if(key === 'w' || e.key === 'ArrowUp') keys.w = true;
+        if(key === 's' || e.key === 'ArrowDown') keys.s = true;
+        if(key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+        if(key === 'd' || e.key === 'ArrowRight') keys.d = true;
+        
+        // ฟังก์ชันระบบเสริม
+        if (gameRunning && car) {
+            if(key === 'r') { car.reset(); } // ปุ่ม R รีเซ็ตรถ
+            if(key === 'q') { car.signalLeft = !car.signalLeft; car.signalRight = false; } // ไฟเลี้ยวซ้าย
+            if(key === 'e') { car.signalRight = !car.signalRight; car.signalLeft = false; } // ไฟเลี้ยวขวา
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        let key = e.key.toLowerCase();
+        if(e.code === 'Space') keys.Space = false;
+        if(key === 'w' || e.key === 'ArrowUp') keys.w = false;
+        if(key === 's' || e.key === 'ArrowDown') keys.s = false;
+        if(key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+        if(key === 'd' || e.key === 'ArrowRight') keys.d = false;
+    });
+
+    // รันลูปอนิเมชันของเกม
+    requestAnimationFrame(gameLoop);
+});
+</script>
+</body>
+</html>
